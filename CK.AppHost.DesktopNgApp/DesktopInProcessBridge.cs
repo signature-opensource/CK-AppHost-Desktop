@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.AspNetCore.TestHost;
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -26,8 +27,8 @@ namespace CK.AppHost.DesktopNgApp;
 ///   </item>
 ///   <item>
 ///   The other requests of the page (its API: Cris) are messages: the axios adapter of CK.Ng.AppHost.DesktopNgApp posts
-///   <c>{ id, method, url, headers, body }</c> with the envelope id <see cref="MessageId"/>, the bridge answers
-///   <c>{ id, status, headers, body, base64 }</c> with the same envelope id.
+///   <c>{ id, method, url, headers, body }</c> with the envelope id <see cref="MessageId"/>. The bridge answers with a
+///   framed text, not an envelope (see <see cref="ProcessAsync(string)"/>).
 ///   </item>
 /// </list>
 /// The cookies that the server sets are kept by the bridge (the browser's cookie jar doesn't see these requests).
@@ -40,7 +41,7 @@ sealed class DesktopInProcessBridge
     public const string Scheme = "app";
 
     /// <summary>
-    /// The envelope id of the requests and of the responses.
+    /// The envelope id of the requests, and the first line of the responses.
     /// </summary>
     public const string MessageId = "ck:http";
 
@@ -151,16 +152,21 @@ sealed class DesktopInProcessBridge
     async Task RelayAsync( IInfiniFrameWindow window, string payload )
     {
         var response = await ProcessAsync( payload ).ConfigureAwait( false );
-        var envelope = JsonSerializer.Serialize( new { id = MessageId, command = "Post", version = 2, data = response } );
-        await window.SendWebMessageAsync( envelope, default ).ConfigureAwait( false );
+        await window.SendWebMessageAsync( response, default ).ConfigureAwait( false );
     }
 
     /// <summary>
-    /// Runs a request <c>{ id, method, url, headers, body }</c> and returns its response
-    /// <c>{ id, status, headers, body, base64 }</c> (the data of the response message).
+    /// Runs a request <c>{ id, method, url, headers, body }</c> and returns its response message: three parts separated
+    /// by a newline, the <see cref="MessageId"/>, the JSON <c>{ id, status, headers, base64 }</c> (on one line) and the
+    /// body as is (a text or JSON body, any other as base64).
+    /// <para>
+    /// The response is not an InfiniFrame envelope: the body would be escaped in a JSON string, and the script that
+    /// InfiniFrame injects in the page would parse every response. That script ignores a message that is not an
+    /// envelope.
+    /// </para>
     /// </summary>
     /// <param name="payload">The request.</param>
-    /// <returns>The response.</returns>
+    /// <returns>The response message.</returns>
     internal async Task<string> ProcessAsync( string payload )
     {
         int id = 0;
@@ -255,19 +261,35 @@ sealed class DesktopInProcessBridge
         {
             if( !k.Equals( "Set-Cookie", StringComparison.OrdinalIgnoreCase ) ) headers[k] = v.ToString();
         }
-        var bytes = body.ToArray();
-        return JsonSerializer.Serialize( new
-        {
-            id,
-            status = r.StatusCode,
-            headers,
-            body = isText ? Encoding.UTF8.GetString( bytes ) : Convert.ToBase64String( bytes ),
-            base64 = !isText
-        } );
+        var bytes = body.GetBuffer();
+        int length = (int)body.Length;
+        return Response( id,
+                         r.StatusCode,
+                         headers,
+                         isText ? Encoding.UTF8.GetString( bytes, 0, length ) : Convert.ToBase64String( bytes, 0, length ),
+                         base64: !isText );
     }
 
     static string Error( int id, int status, string message )
     {
-        return JsonSerializer.Serialize( new { id, status, headers = new Dictionary<string, string> { ["Content-Type"] = "text/plain" }, body = message, base64 = false } );
+        return Response( id, status, new Dictionary<string, string> { ["Content-Type"] = "text/plain" }, message, base64: false );
+    }
+
+    static string Response( int id, int status, Dictionary<string, string> headers, string body, bool base64 )
+    {
+        var meta = new ArrayBufferWriter<byte>();
+        // Not indented: the JSON has no newline (the ones in the strings are escaped).
+        using( var w = new Utf8JsonWriter( meta ) )
+        {
+            w.WriteStartObject();
+            w.WriteNumber( "id", id );
+            w.WriteNumber( "status", status );
+            w.WriteStartObject( "headers" );
+            foreach( var (k, v) in headers ) w.WriteString( k, v );
+            w.WriteEndObject();
+            w.WriteBoolean( "base64", base64 );
+            w.WriteEndObject();
+        }
+        return $"{MessageId}\n{Encoding.UTF8.GetString( meta.WrittenSpan )}\n{body}";
     }
 }

@@ -1,21 +1,28 @@
 import axios, { AxiosAdapter, AxiosError, AxiosHeaders, AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 
 /**
- * The envelope id of the requests and of the responses (DesktopInProcessBridge of CK.AppHost.Desktop).
+ * The envelope id of the requests, and the first line of the responses (DesktopInProcessBridge of CK.AppHost.Desktop).
  */
 const messageId = 'ck:http';
+const responsePrefix = messageId + '\n';
 
-type BridgeResponse = { id: number, status: number, headers: Record<string, string>, body: string, base64: boolean };
+type BridgeResponse = { id: number, status: number, headers: Record<string, string>, base64: boolean, body: string };
 
 const pending = new Map<number, ( r: BridgeResponse ) => void>();
 let nextId = 0;
 let listening = false;
 
+/**
+ * Reads a response of the host. It is not an envelope (its body is not escaped in a JSON string): the message id line,
+ * the { id, status, headers, base64 } line and the body as is (DesktopInProcessBridge.ProcessAsync).
+ */
 function onHostMessage( data: unknown ): void {
-  let e: any;
-  try { e = typeof data === 'string' ? JSON.parse( data ) : data; } catch { return; }
-  if( e?.id !== messageId || typeof e.data !== 'string' ) return;
-  const r = JSON.parse( e.data ) as BridgeResponse;
+  if( typeof data !== 'string' || !data.startsWith( responsePrefix ) ) return;
+  const end = data.indexOf( '\n', responsePrefix.length );
+  if( end < 0 ) return;
+  let r: BridgeResponse;
+  try { r = JSON.parse( data.substring( responsePrefix.length, end ) ); } catch { return; }
+  r.body = data.substring( end + 1 );
   const resolve = pending.get( r.id );
   if( resolve ) {
     pending.delete( r.id );
@@ -27,9 +34,8 @@ function listen(): void {
   if( listening ) return;
   listening = true;
   const w = window as any;
-  // The script that InfiniFrame injects in the page dispatches the host messages too, and warns for an unknown id: an
-  // empty handler declares this one. The responses are read below (InfiniFrame's dispatcher caps a message at 1 MiB).
-  w.infiniframe?.messaging?.assignMessageReceivedHandler?.( messageId, () => {} );
+  // The script that InfiniFrame injects in the page reads the host messages too, but it parses only the envelopes (and
+  // caps them at 1 MiB): it ignores the responses.
   if( w.chrome?.webview?.addEventListener ) {
     // WebView2 (Windows).
     w.chrome.webview.addEventListener( 'message', ( ev: any ) => onHostMessage( ev.data ) );

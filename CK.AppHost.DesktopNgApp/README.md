@@ -56,9 +56,13 @@ The window relays the requests of its page to the in-memory server ([`DesktopInP
   serves its index to it), an error is a text (a response without content type would be a download for the window).
 - **The other requests** (the API: Cris) are messages: the axios adapter of
   [CK.Ng.AppHost.DesktopNgApp](../CK.Ng.AppHost.DesktopNgApp/README.md) posts `{ id, method, url, headers, body }`
-  (envelope id `"ck:http"`), the bridge runs it and answers `{ id, status, headers, body, base64 }` (a text or JSON body
-  as is, any other as base64). The requests have `Origin` (the url of the server) and `Sec-Fetch-Site: same-origin`:
-  only the page of the window sends them. The cookies that the server sets are kept by the bridge.
+  (envelope id `"ck:http"`), the bridge runs it and answers. The requests have `Origin` (the url of the server) and
+  `Sec-Fetch-Site: same-origin`: only the page of the window sends them. The cookies that the server sets are kept by
+  the bridge.
+- **A response is not an envelope**, but three parts separated by a newline: `ck:http`, the JSON
+  `{ id, status, headers, base64 }` on one line, and the body as is (a text or JSON body, any other as base64). In an
+  envelope, the body would be escaped in a JSON string (larger, and parsed one more time) and the script that
+  InfiniFrame injects in the page would parse every response. That script ignores a message that is not an envelope.
 - **The sizes:** InfiniFrame caps a message from the page at 1 MiB (a request); the responses are read without its
   dispatcher (no cap).
 - A navigation that didn't reach the bridge (the page asked no file) is requested again.

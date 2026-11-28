@@ -44,6 +44,7 @@ public class DesktopInProcessBridgeTests
         } );
         _app.MapGet( "/whoami", ( HttpContext c ) => c.Request.Cookies["session"] ?? "nobody" );
         _app.MapGet( "/binary", () => Results.Bytes( [0, 1, 2, 255], "application/octet-stream" ) );
+        _app.MapGet( "/text", () => Results.Text( "line \"1\"\nline \\2\n\n", "text/plain" ) );
         _app.MapGet( "/accept", ( HttpContext c ) => Results.Text( c.Request.Headers.Accept.ToString(), "text/plain" ) );
         _app.MapGet( "/accept.js", ( HttpContext c ) => Results.Text( c.Request.Headers.Accept.ToString(), "text/plain" ) );
         await _app.StartAsync();
@@ -53,7 +54,16 @@ public class DesktopInProcessBridgeTests
     [OneTimeTearDown]
     public async Task StopAsync() => await _app.DisposeAsync();
 
-    static JsonElement Parse( string response ) => JsonDocument.Parse( response ).RootElement;
+    static JsonElement ParseJson( string json ) => JsonDocument.Parse( json ).RootElement;
+
+    // The response message: the message id line, the { id, status, headers, base64 } line and the body as is.
+    static (JsonElement Meta, string Body) Parse( string response )
+    {
+        var parts = response.Split( '\n', 3 );
+        parts.Length.ShouldBe( 3 );
+        parts[0].ShouldBe( DesktopInProcessBridge.MessageId );
+        return (ParseJson( parts[1] ), parts[2]);
+    }
 
     DesktopInProcessBridge CreateBridge()
     {
@@ -74,12 +84,12 @@ public class DesktopInProcessBridgeTests
             headers = new { X_Custom = "a", Content_Type = "application/json" },
             body = "{\"some\":\"json\"}"
         } ).Replace( "X_Custom", "X-Custom" ).Replace( "Content_Type", "Content-Type" );
-        var r = Parse( await bridge.ProcessAsync( request ) );
+        var (r, body) = Parse( await bridge.ProcessAsync( request ) );
         r.GetProperty( "id" ).GetInt32().ShouldBe( 7 );
         r.GetProperty( "status" ).GetInt32().ShouldBe( 200 );
         r.GetProperty( "base64" ).GetBoolean().ShouldBeFalse();
         r.GetProperty( "headers" ).GetProperty( "Content-Type" ).GetString().ShouldStartWith( "application/json" );
-        var echo = Parse( r.GetProperty( "body" ).GetString()! );
+        var echo = ParseJson( body );
         echo.GetProperty( "body" ).GetString().ShouldBe( "{\"some\":\"json\"}" );
         echo.GetProperty( "origin" ).GetString().ShouldBe( "app://localhost" );
         echo.GetProperty( "site" ).GetString().ShouldBe( "same-origin" );
@@ -91,21 +101,33 @@ public class DesktopInProcessBridgeTests
     public async Task the_cookies_set_by_the_server_are_sent_back_Async()
     {
         var bridge = CreateBridge();
-        Parse( await bridge.ProcessAsync( """{ "id": 1, "method": "GET", "url": "/whoami" }""" ) ).GetProperty( "body" ).GetString().ShouldBe( "nobody" );
-        var login = Parse( await bridge.ProcessAsync( """{ "id": 2, "method": "GET", "url": "/login" }""" ) );
+        Parse( await bridge.ProcessAsync( """{ "id": 1, "method": "GET", "url": "/whoami" }""" ) ).Body.ShouldBe( "nobody" );
+        var (login, _) = Parse( await bridge.ProcessAsync( """{ "id": 2, "method": "GET", "url": "/login" }""" ) );
         // The cookies are kept by the bridge: they are not given to the page.
         login.GetProperty( "headers" ).TryGetProperty( "Set-Cookie", out _ ).ShouldBeFalse();
-        Parse( await bridge.ProcessAsync( """{ "id": 3, "method": "GET", "url": "/whoami" }""" ) ).GetProperty( "body" ).GetString().ShouldBe( "42" );
+        Parse( await bridge.ProcessAsync( """{ "id": 3, "method": "GET", "url": "/whoami" }""" ) ).Body.ShouldBe( "42" );
     }
 
     [Test]
     public async Task a_binary_response_is_base64_and_an_unknown_route_is_a_404_Async()
     {
         var bridge = CreateBridge();
-        var r = Parse( await bridge.ProcessAsync( """{ "id": 1, "method": "GET", "url": "/binary" }""" ) );
+        var (r, body) = Parse( await bridge.ProcessAsync( """{ "id": 1, "method": "GET", "url": "/binary" }""" ) );
         r.GetProperty( "base64" ).GetBoolean().ShouldBeTrue();
-        Convert.FromBase64String( r.GetProperty( "body" ).GetString()! ).ShouldBe( new byte[] { 0, 1, 2, 255 } );
-        Parse( await bridge.ProcessAsync( """{ "id": 2, "method": "GET", "url": "/nowhere" }""" ) ).GetProperty( "status" ).GetInt32().ShouldBe( 404 );
+        Convert.FromBase64String( body ).ShouldBe( new byte[] { 0, 1, 2, 255 } );
+        Parse( await bridge.ProcessAsync( """{ "id": 2, "method": "GET", "url": "/nowhere" }""" ) ).Meta.GetProperty( "status" ).GetInt32().ShouldBe( 404 );
+    }
+
+    [Test]
+    public async Task a_text_body_is_sent_as_is_newlines_and_quotes_included_Async()
+    {
+        var bridge = CreateBridge();
+        var response = await bridge.ProcessAsync( """{ "id": 1, "method": "GET", "url": "/text" }""" );
+        // Not escaped: the message ends with the body itself.
+        response.ShouldEndWith( "\n" + "line \"1\"\nline \\2\n\n" );
+        var (r, body) = Parse( response );
+        r.GetProperty( "base64" ).GetBoolean().ShouldBeFalse();
+        body.ShouldBe( "line \"1\"\nline \\2\n\n" );
     }
 
     [Test]
@@ -121,7 +143,7 @@ public class DesktopInProcessBridgeTests
     public async Task without_server_the_request_is_a_503_Async()
     {
         var bridge = new DesktopInProcessBridge();
-        var r = Parse( await bridge.ProcessAsync( """{ "id": 5, "method": "GET", "url": "/" }""" ) );
+        var (r, _) = Parse( await bridge.ProcessAsync( """{ "id": 5, "method": "GET", "url": "/" }""" ) );
         r.GetProperty( "id" ).GetInt32().ShouldBe( 5 );
         r.GetProperty( "status" ).GetInt32().ShouldBe( 503 );
     }
