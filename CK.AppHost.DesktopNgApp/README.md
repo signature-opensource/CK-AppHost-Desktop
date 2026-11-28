@@ -63,8 +63,9 @@ The window relays the requests of its page to the in-memory server ([`DesktopInP
   `{ id, status, headers, base64 }` on one line, and the body as is (a text or JSON body, any other as base64). In an
   envelope, the body would be escaped in a JSON string (larger, and parsed one more time) and the script that
   InfiniFrame injects in the page would parse every response. That script ignores a message that is not an envelope.
-- **The sizes:** InfiniFrame caps a message from the page at 1 MiB (a request); the responses are read without its
-  dispatcher (no cap).
+- **The sizes:** InfiniFrame caps a message from the page at 1 MiB (a request). The responses are read by a receive
+  callback of InfiniFrame's script (`infiniframe.host.receiveCallback`, on every platform): it gets the messages as
+  they arrive, before the envelope parsing and its cap (no cap).
 - A navigation that didn't reach the bridge (the page asked no file) is requested again.
 
 ## The commands of the desktop

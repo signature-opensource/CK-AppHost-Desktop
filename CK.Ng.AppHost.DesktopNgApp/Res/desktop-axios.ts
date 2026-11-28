@@ -34,16 +34,19 @@ function listen(): void {
   if( listening ) return;
   listening = true;
   const w = window as any;
-  // The script that InfiniFrame injects in the page reads the host messages too, but it parses only the envelopes (and
-  // caps them at 1 MiB): it ignores the responses.
-  if( w.chrome?.webview?.addEventListener ) {
-    // WebView2 (Windows).
+  if( w.infiniframe?.host?.receiveCallback ) {
+    // The script that InfiniFrame injects in the page receives the host messages (the message event of WebView2, the
+    // window.__infiniframe_dispatch function that the WebKit hosts call, that it defines read-only) and gives them as is
+    // to its receive callbacks. It parses only the envelopes (and caps them at 1 MiB): it ignores the responses.
+    w.infiniframe.host.receiveCallback( onHostMessage );
+  }
+  else if( w.chrome?.webview?.addEventListener ) {
+    // WebView2 (Windows) without InfiniFrame's script.
     w.chrome.webview.addEventListener( 'message', ( ev: any ) => onHostMessage( ev.data ) );
   }
   else {
-    // WebKit (macOS, Linux): InfiniFrame dispatches the host messages to window.__infiniframe_dispatch.
-    const previous = w.__infiniframe_dispatch;
-    w.__infiniframe_dispatch = ( m: unknown ) => { onHostMessage( m ); previous?.( m ); };
+    // WebKit (macOS, Linux) without InfiniFrame's script: the host calls window.__infiniframe_dispatch.
+    w.__infiniframe_dispatch = onHostMessage;
   }
 }
 
