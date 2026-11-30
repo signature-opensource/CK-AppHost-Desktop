@@ -18,7 +18,6 @@ namespace CK.AppHost.DesktopNgApp;
 /// </summary>
 [PartyClientFeatureOption( "DesktopNgApp", TypeActivation.Optional )]
 [Requires<HostingClientFeature>]
-[Configuration<DesktopNgAppConfiguration>]
 public sealed class DesktopNgAppOption : IPartyComponentOption<NgAppClientFeature>
 {
     /// <summary>
