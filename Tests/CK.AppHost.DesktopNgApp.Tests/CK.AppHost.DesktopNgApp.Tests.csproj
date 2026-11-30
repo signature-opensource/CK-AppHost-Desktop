@@ -6,7 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CK.Testing.Engine" Version="37.0.0-0.uc.4.ci.101" />
-    <PackageReference Include="CK.Testing.Engine.HttpEndpoint" Version="25.0.0-0.uc.4.ci.107" />
+    <PackageReference Include="CK.Testing.Engine.HttpEndpoint" Version="25.0.0-0.uc.4.ci.108" />
     <PackageReference Include="CK.Testing.Engine.TypeScript" Version="4.0.0-0.uc.4.ci.95" />
     <PackageReference Include="CK.Testing.Nunit" Version="18.0.0-0.uc.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" PrivateAssets="all" />
@@ -14,7 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The engine of "NgApp" (the owner of the "DesktopNgApp" option): CK.TS.Angular requires it. -->
-    <PackageReference Include="CK.TS.Angular.Engine" Version="3.0.1-0.uc.4.ci.147" />
+    <PackageReference Include="CK.TS.Angular.Engine" Version="3.0.1-0.uc.4.ci.148" />
     <ProjectReference Include="..\..\CK.AppHost.DesktopNgApp.Engine\CK.AppHost.DesktopNgApp.Engine.csproj" />
   </ItemGroup>
 </Project>
