@@ -102,44 +102,31 @@ public class DesktopNgAppTests
     #region The window and the url of its client
 
     static IStObjMap? _map;
+    static NormalizedPath _root;
 
     // The App (served at "/") and the MiniApp (served at "/mini-app"), both built: the host runs in Production.
     static async Task<IStObjMap> GetMapAsync()
     {
         if( _map == null )
         {
-            var root = TestHelper.CleanupFolder( TestHelper.GetTypeScriptGeneratedOnlyTargetProjectPath(), false );
+            _root = TestHelper.CleanupFolder( TestHelper.GetTypeScriptGeneratedOnlyTargetProjectPath(), false );
             var configuration = TestHelper.CreateDefaultEngineConfiguration();
             configuration.FirstBinPath.Path = TestHelper.BinFolder;
             configuration.FirstBinPath.Assemblies.Add( AspNetServerTestHelperExtensions.HttpEndpointAssembly );
-            configuration.FirstBinPath.Types.Add( typeof( ClientDirectory ),
-                                                  typeof( ClientsHosting ),
+            configuration.FirstBinPath.Types.Add( typeof( ClientsHosting ),
                                                   typeof( PartyComponentDirectory ),
                                                   typeof( PartyClientFeatureDriver ),
                                                   typeof( HostingClientFeature ),
                                                   typeof( HostingClientFeatureDriver ),
+                                                  typeof( TypeScriptClientFeature ),
+                                                  typeof( TypeScriptClientFeatureDriver ),
                                                   typeof( NgAppClientFeature ),
                                                   typeof( NgAppClientFeatureDriver ),
                                                   typeof( DesktopNgAppOption ),
                                                   typeof( DesktopNgAppRunner ) );
-            configuration.EnsureAspect<TypeScriptAspectConfiguration>();
-            var app = configuration.FirstBinPath.EnsureAspect<TypeScriptBinPathAspectConfiguration>();
-            app.Name = "App";
-            app.Kind = ClientKind.DefaultApp;
-            app.DevServerPort = 4200;
-            app.TargetProjectPath = root.AppendPart( "App" );
-            app.IntegrationMode = CKGenIntegrationMode.None;
-            app.AddOtherConfiguration( new TypeScriptBinPathAspectConfiguration
-            {
-                Name = "MiniApp",
-                Kind = ClientKind.App,
-                DevServerPort = 4201,
-                TargetProjectPath = root.AppendPart( "MiniApp" ),
-                IntegrationMode = CKGenIntegrationMode.None
-            } );
             _map = (await configuration.RunSuccessfullyAsync()).LoadMap();
-            CreateBuiltClient( root.AppendPart( "App" ), "App" );
-            CreateBuiltClient( root.AppendPart( "MiniApp" ), "MiniApp" );
+            CreateBuiltClient( _root.AppendPart( "App" ), "App" );
+            CreateBuiltClient( _root.AppendPart( "MiniApp" ), "MiniApp" );
         }
         return _map;
 
@@ -151,13 +138,19 @@ public class DesktopNgAppTests
         }
     }
 
-    // Both clients are declared (web build and hosting); the option is enabled on the given clients.
+    // Both clients are declared (their TypeScript project, their web build and their hosting: what the build burns in a
+    // host); the option is enabled on the given clients.
     static void Declare( MutableConfigurationSection c, params string[] desktop )
     {
         foreach( var name in new[] { "App", "MiniApp" } )
         {
+            var project = _root.AppendPart( name );
+            c[$"Local:PartyClient:{name}:TypeScript:ProjectPath"] = project.StartsWith( TestHelper.TestProjectFolder )
+                                                                        ? project.RemovePrefix( TestHelper.TestProjectFolder ).Path
+                                                                        : project.Path;
+            c[$"Local:PartyClient:{name}:NgApp:RequestPath"] = name == "App" ? "/" : "/mini-app";
+            c[$"Local:PartyClient:{name}:NgApp:DevServerPort"] = name == "App" ? "4200" : "4201";
             if( desktop.Contains( name ) ) c[$"Local:PartyClient:{name}:NgApp:DesktopNgApp:Title"] = $"The {name}";
-            else c[$"Local:PartyClient:{name}:NgApp"] = "true";
             c[$"Local:PartyClient:{name}:Hosting"] = "true";
         }
     }
