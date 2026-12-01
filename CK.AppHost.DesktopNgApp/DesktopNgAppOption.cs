@@ -41,7 +41,6 @@ public sealed class DesktopNgAppOption : IPartyComponentOption<NgAppClientFeatur
 /// "DesktopNgApp": { "Title": "CK Configurator", "Width": 1280, "Height": 800 }
 /// </code>
 /// </summary>
-[ConfigurationModel]
 public sealed class DesktopNgAppConfiguration : IConfigurationModel
 {
     /// <summary>
