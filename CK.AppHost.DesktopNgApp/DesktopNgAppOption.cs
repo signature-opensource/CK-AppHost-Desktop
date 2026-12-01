@@ -16,7 +16,7 @@ namespace CK.AppHost.DesktopNgApp;
 /// The builder makes the endpoint of the party in process (<c>"HttpEndpoint": { "InProcess": true }</c>) and refuses two
 /// clients with the option: the window shows one client.
 /// </summary>
-[PartyClientFeatureOption( "DesktopNgApp", TypeActivation.Optional )]
+[PartyClientFeatureOption( "DesktopNgApp" )]
 [Requires<HostingClientFeature>]
 public sealed class DesktopNgAppOption : IPartyComponentOption<NgAppClientFeature>
 {
