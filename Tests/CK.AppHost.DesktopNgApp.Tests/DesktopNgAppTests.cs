@@ -5,6 +5,7 @@ using CK.Setup;
 using CK.Testing;
 using CK.TS.Angular;
 using CK.TypeScript;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Shouldly;
@@ -197,15 +198,15 @@ public class DesktopNgAppTests
     public async Task the_window_settings_are_read_before_the_host_starts_Async()
     {
         var map = await GetMapAsync();
-        await using var services = map.CreateAutomaticServices( s =>
-        {
-            s.AddSingleton( AppIdentityConfiguration.Create( TestHelper.Monitor, c =>
-            {
-                c["FullName"] = "Sample/$Desktop";
-                Declare( c, "MiniApp" );
-                c["Local:PartyClient:MiniApp:NgApp:DesktopNgApp:Width"] = "640";
-            } ).ShouldNotBeNull() );
-        } );
+        // The "AppIdentity" configurable singleton is read by the generated code from the configuration of the startup
+        // services.
+        var c = new MutableConfigurationSection( "AppIdentity" );
+        c["FullName"] = "Sample/$Desktop";
+        Declare( c, "MiniApp" );
+        c["Local:PartyClient:MiniApp:NgApp:DesktopNgApp:Width"] = "640";
+        var startup = new SimpleServiceContainer();
+        startup.Add( typeof( IConfiguration ), new ConfigurationBuilder().AddInMemoryCollection( c.AsEnumerable() ).Build() );
+        await using var services = map.CreateAutomaticServices( startupServices: startup );
         DesktopNgAppRunner.ReadSettings( TestHelper.Monitor, services.Services ).ShouldBe( new DesktopWindowSettings( "The MiniApp", 640, 800 ) );
     }
 
