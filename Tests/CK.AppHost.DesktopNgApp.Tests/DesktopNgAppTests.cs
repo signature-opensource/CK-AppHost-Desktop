@@ -43,11 +43,12 @@ public class DesktopNgAppTests
         collector.UserMessages.ShouldContain( m => m.Level == UserMessageLevel.Error );
     }
 
-    // The App builder: the AppIdentity contributor, then the DesktopNgApp one.
-    static (AppBuilderContext Context, bool Success) Contribute( string app )
+    // The App builder: the AppIdentity contributor, then the DesktopNgApp one. The party is the "AppIdentity" section of
+    // the App.
+    static (AppBuilderContext Context, bool Success) Contribute( string party )
     {
         var engine = new EngineConfiguration();
-        var section = ImmutableConfigurationSection.CreateFromJson( "ckonf:Apps", "Sample", app );
+        var section = ImmutableConfigurationSection.CreateFromJson( "ckonf:Apps", "Sample", $$"""{ "AppIdentity": {{party}} }""" );
         var a = new AppConfiguration( "Sample", TestHelper.TestProjectFolder, TestHelper.TestProjectFolder, section, engine.FirstBinPath );
         a.ConfigurableTypes = [typeof( NgAppClientFeature ), typeof( HostingClientFeature ), typeof( DesktopNgAppOption )];
         var context = new AppBuilderContext( engine, [a] );
@@ -58,20 +59,39 @@ public class DesktopNgAppTests
     }
 
     [Test]
-    public void the_build_makes_the_endpoint_in_process()
+    public void the_endpoint_of_a_desktop_application_must_be_in_process()
     {
         var (context, success) = Contribute( """
             { "FullName": "Sample/$Sample",
-              "Local": { "PartyClient": {
-                "App": { "NgApp": { "DesktopNgApp": { "Title": "The title" } }, "Hosting": true },
-                "Other": { "NgApp": true, "Hosting": true } } } }
+              "Local": {
+                "HttpEndpoint": { "InProcess": true },
+                "PartyClient": {
+                  "App": { "NgApp": { "DesktopNgApp": { "Title": "The title" } }, "Hosting": true },
+                  "Other": { "NgApp": true, "Hosting": true } } } }
             """ );
         success.ShouldBeTrue();
-        context.Apps[0].ProjectedValues.ShouldBe( [KeyValuePair.Create( DesktopNgAppAppBuilderContributor.InProcessPath, "true" )] );
+        context.Apps[0].ProjectedValues.ShouldBeEmpty( "The deployment writes \"InProcess\": the build only checks it." );
 
-        (context, success) = Contribute( """{ "FullName": "Sample/$Sample", "Local": { "PartyClient": { "App": { "NgApp": true, "Hosting": true } } } }""" );
+        // In a "Defaults" above the "Local".
+        (_, success) = Contribute( """
+            { "FullName": "Sample/$Sample",
+              "Defaults": { "HttpEndpoint": { "InProcess": true } },
+              "Local": { "PartyClient": { "App": { "NgApp": { "DesktopNgApp": true }, "Hosting": true } } } }
+            """ );
         success.ShouldBeTrue();
-        context.Apps[0].ProjectedValues.ShouldBeEmpty( "No client enables the option: not a desktop application." );
+
+        using( TestHelper.Monitor.CollectTexts( out var texts ) )
+        {
+            (_, success) = Contribute( """
+                { "FullName": "Sample/$Sample",
+                  "Local": { "PartyClient": { "App": { "NgApp": { "DesktopNgApp": true }, "Hosting": true } } } }
+                """ );
+            success.ShouldBeFalse();
+            texts.ShouldContain( t => t.Contains( "The client 'App' of App 'Sample' enables the \"DesktopNgApp\" option: the endpoint of its party must be in process" ) );
+        }
+
+        (_, success) = Contribute( """{ "FullName": "Sample/$Sample", "Local": { "PartyClient": { "App": { "NgApp": true, "Hosting": true } } } }""" );
+        success.ShouldBeTrue( "No client enables the option: not a desktop application." );
     }
 
     [Test]
@@ -123,7 +143,8 @@ public class DesktopNgAppTests
                                                   typeof( NgAppClientFeature ),
                                                   typeof( NgAppClientFeatureDriver ),
                                                   typeof( DesktopNgAppOption ),
-                                                  typeof( DesktopNgAppRunner ) );
+                                                  typeof( DesktopNgAppRunner ),
+                                                  typeof( AppIdentityConfiguration ) );
             _map = (await configuration.RunSuccessfullyAsync()).LoadMap();
             CreateBuiltClient( _root.AppendPart( "App" ), "App" );
             CreateBuiltClient( _root.AppendPart( "MiniApp" ), "MiniApp" );
@@ -178,7 +199,7 @@ public class DesktopNgAppTests
         var map = await GetMapAsync();
         await using var services = map.CreateAutomaticServices( s =>
         {
-            s.AddSingleton( ApplicationIdentityServiceConfiguration.Create( TestHelper.Monitor, c =>
+            s.AddSingleton( AppIdentityConfiguration.Create( TestHelper.Monitor, c =>
             {
                 c["FullName"] = "Sample/$Desktop";
                 Declare( c, "MiniApp" );

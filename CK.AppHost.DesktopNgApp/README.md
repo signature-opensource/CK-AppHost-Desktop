@@ -6,12 +6,16 @@ port opened: the endpoint of the party is in process and the window relays the r
 The App of the solution is a web application (its endpoint on a port, its client in a browser, the live reload of its
 dev server): being a desktop application is a packaging, applied by a deployment. The deployment adds
 [CK.Ng.AppHost.DesktopNgApp](../CK.Ng.AppHost.DesktopNgApp/README.md) to the App (it brings this package) and
-enables the "DesktopNgApp" option of the "NgApp" feature of the client that the window shows:
+enables the "DesktopNgApp" option of the "NgApp" feature of the client that the window shows, and the "InProcess"
+option of the endpoint of its party:
 
 ```jsonc
 // Deployment/#Production/ckonf.json
 "Deployment": { "Apps": { "$Configurator": { "Packages": [ "CK.Ng.AppHost.DesktopNgApp" ] } } },
-"AppContexts": { "Configurator": { "App": { "Local": { "PartyClient": { "App": { "NgApp": { "DesktopNgApp": { "Title": "CK Configurator" } } } } } } } }
+"AppContexts": { "Configurator": { "App": { "AppIdentity": { "Local": {
+  "HttpEndpoint": { "InProcess": true },
+  "PartyClient": { "App": { "NgApp": { "DesktopNgApp": { "Title": "CK Configurator" } } } }
+} } } } }
 ```
 
 (See "The packages that a deployment adds to an App" in the README of
@@ -28,8 +32,8 @@ the client whose "NgApp" enables it is the one that the window shows. It require
 | `Title` | The title of the window: the client name by default. |
 | `Width`, `Height` | The size of the window: 1280x800 by default. |
 
-The window shows one client: two clients of an App with the option are a build error. The build makes the endpoint of
-the party in process ([CK.AppHost.DesktopNgApp.Engine](../CK.AppHost.DesktopNgApp.Engine/README.md)).
+The window shows one client: two clients of an App with the option are a build error, and so is an endpoint of the
+party that is not in process ([CK.AppHost.DesktopNgApp.Engine](../CK.AppHost.DesktopNgApp.Engine/README.md)).
 
 ## The runner
 
@@ -39,7 +43,7 @@ the party in process ([CK.AppHost.DesktopNgApp.Engine](../CK.AppHost.DesktopNgAp
   configuration before the party is set up (`PartyClientFeatureDriver.TryFindOptionModels`, the option's model).
 - **The endpoint is in process** (the "InProcess" option of
   [CK.AppIdentity.HttpEndpoint.InProcess](https://github.com/signature-opensource/CK-AspNet/blob/stable/CK.AppIdentity.HttpEndpoint.InProcess/README.md),
-  projected by the build): the web application of the party runs on an in-memory server, no port is opened, nothing
+  written by the deployment): the web application of the party runs on an in-memory server, no port is opened, nothing
   outside the window can call it.
 - **The window shows the client** at `app://localhost/` followed by the `RequestPath` of the client: the
   `RunningHttpEndpoint.DefaultUrl` of the endpoint and the "Hosting" feature of the client. No client with the option,
