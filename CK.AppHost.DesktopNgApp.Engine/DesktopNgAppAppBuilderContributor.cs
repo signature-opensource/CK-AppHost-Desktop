@@ -60,9 +60,9 @@ public sealed class DesktopNgAppAppBuilderContributor : IAppBuilderContributor
     static bool IsInProcess( AppConfiguration app )
     {
         var local = app.Configuration.GetSection( "AppIdentity:Local" );
-        var endpoint = ConfigurationModelReader.GetLayers( local, "HttpEndpoint", allowDefaults: true ).FirstOrDefault( l => l != null );
+        var endpoint = ConfigurationModelReader.GetSectionAndDefaults( local, "HttpEndpoint", allowDefaults: true ).FirstOrDefault( l => l != null );
         if( endpoint == null || IsFalse( endpoint ) ) return false;
-        var option = ConfigurationModelReader.GetLayers( local, "HttpEndpoint:InProcess", allowDefaults: true ).FirstOrDefault( l => l != null );
+        var option = ConfigurationModelReader.GetSectionAndDefaults( local, "HttpEndpoint:InProcess", allowDefaults: true ).FirstOrDefault( l => l != null );
         return option != null && (option.GetChildren().Any() || string.Equals( option.Value, "true", StringComparison.OrdinalIgnoreCase ));
 
         static bool IsFalse( ImmutableConfigurationSection s ) => string.Equals( s.Value, "false", StringComparison.OrdinalIgnoreCase );
