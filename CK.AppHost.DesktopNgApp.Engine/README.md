@@ -8,7 +8,7 @@ A desktop application opens no port: its endpoint is in process (the "InProcess"
 The deployment that makes the App a desktop application writes it, with the "DesktopNgApp" option of its client.
 
 `DesktopNgAppAppBuilderContributor` (an App builder contributor) finds the clients whose "NgApp" feature enables the
-"DesktopNgApp" option (`AppIdentityAppBuilderContributor.DeclaredClient.IsOptionEnabled`) and:
+"DesktopNgApp" option (`PartyClientAppBuilderContributor.DeclaredClient.IsOptionEnabled`) and:
 
 - checks that the endpoint of their party is in process: `"AppIdentity:Local:HttpEndpoint:InProcess": true` in the
   configuration of their App (`DesktopNgAppAppBuilderContributor.InProcessPath`; or in a `"Defaults"` above the

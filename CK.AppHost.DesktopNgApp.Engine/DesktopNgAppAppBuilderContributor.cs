@@ -21,13 +21,13 @@ public sealed class DesktopNgAppAppBuilderContributor : IAppBuilderContributor
     /// </summary>
     public const string InProcessPath = "AppIdentity:Local:HttpEndpoint:InProcess";
 
-    readonly AppIdentityAppBuilderContributor _appIdentity;
+    readonly PartyClientAppBuilderContributor _clients;
 
     /// <summary>
     /// Initializes a new contributor.
     /// </summary>
-    /// <param name="appIdentity">The parties and their declared clients.</param>
-    public DesktopNgAppAppBuilderContributor( AppIdentityAppBuilderContributor appIdentity ) => _appIdentity = appIdentity;
+    /// <param name="clients">The declared clients of the parties.</param>
+    public DesktopNgAppAppBuilderContributor( PartyClientAppBuilderContributor clients ) => _clients = clients;
 
     /// <inheritdoc />
     public bool Contribute( IActivityMonitor monitor, AppBuilderContext context )
@@ -35,7 +35,7 @@ public sealed class DesktopNgAppAppBuilderContributor : IAppBuilderContributor
         // The feature that owns the option: "NgApp".
         var featureName = typeof( NgAppClientFeature ).GetCustomAttributes( inherit: false ).OfType<IConfigurableTypeAttribute>().Single().Name;
         bool success = true;
-        foreach( var app in _appIdentity.Clients.Where( c => c.IsOptionEnabled( featureName, typeof( DesktopNgAppOption ) ) ).GroupBy( c => c.App ) )
+        foreach( var app in _clients.Clients.Where( c => c.IsOptionEnabled( featureName, typeof( DesktopNgAppOption ) ) ).GroupBy( c => c.App ) )
         {
             var clients = app.ToList();
             if( clients.Count > 1 )

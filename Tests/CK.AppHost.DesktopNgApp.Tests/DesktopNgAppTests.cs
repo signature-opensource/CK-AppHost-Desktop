@@ -44,7 +44,7 @@ public class DesktopNgAppTests
         collector.UserMessages.ShouldContain( m => m.Level == UserMessageLevel.Error );
     }
 
-    // The App builder: the AppIdentity contributor, then the DesktopNgApp one. The party is the "AppIdentity" section of
+    // The App builder: the AppIdentity and PartyClient contributors, then the DesktopNgApp one. The party is the "AppIdentity" section of
     // the App.
     static (AppBuilderContext Context, bool Success) Contribute( string party )
     {
@@ -54,8 +54,10 @@ public class DesktopNgAppTests
         a.ConfigurableTypes = [typeof( NgAppClientFeature ), typeof( HostingClientFeature ), typeof( DesktopNgAppOption )];
         var context = new AppBuilderContext( engine, [a] );
         var appIdentity = new AppIdentityAppBuilderContributor();
+        var clients = new PartyClientAppBuilderContributor( appIdentity );
         var success = appIdentity.Contribute( TestHelper.Monitor, context );
-        success &= new DesktopNgAppAppBuilderContributor( appIdentity ).Contribute( TestHelper.Monitor, context );
+        success &= clients.Contribute( TestHelper.Monitor, context );
+        success &= new DesktopNgAppAppBuilderContributor( clients ).Contribute( TestHelper.Monitor, context );
         return (context, success);
     }
 
