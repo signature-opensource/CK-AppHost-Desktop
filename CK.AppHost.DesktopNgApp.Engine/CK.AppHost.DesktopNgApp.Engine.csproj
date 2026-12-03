@@ -7,7 +7,4 @@
     <PackageReference Include="CK.AppIdentity.PartyClient.Engine" Version="4.0.0-0.uc.4.ci.6" />
     <ProjectReference Include="..\CK.AppHost.DesktopNgApp\CK.AppHost.DesktopNgApp.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="CK.AppHost.DesktopNgApp.Tests" />
-  </ItemGroup>
 </Project>
