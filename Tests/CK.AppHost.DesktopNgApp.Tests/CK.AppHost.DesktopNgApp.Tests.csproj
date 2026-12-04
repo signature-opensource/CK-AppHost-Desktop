@@ -14,7 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The engine of "NgApp" (the owner of the "DesktopNgApp" option): CK.TS.Angular requires it. -->
-    <PackageReference Include="CK.TS.Angular.Engine" Version="3.0.2-0.uc" />
+    <PackageReference Include="CK.TS.Angular.Engine" Version="4.0.0-0.uc" />
     <ProjectReference Include="..\..\CK.AppHost.DesktopNgApp.Engine\CK.AppHost.DesktopNgApp.Engine.csproj" />
   </ItemGroup>
 </Project>
