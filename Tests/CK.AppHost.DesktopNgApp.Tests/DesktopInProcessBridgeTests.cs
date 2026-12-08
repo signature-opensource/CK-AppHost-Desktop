@@ -127,7 +127,7 @@ public class DesktopInProcessBridgeTests
         response.ShouldEndWith( "\n" + "line \"1\"\nline \\2\n\n" );
         var (r, body) = Parse( response );
         r.GetProperty( "base64" ).GetBoolean().ShouldBeFalse();
-        body.ShouldBe( "line \"1\"\nline \\2\n\n" );
+        body.ShouldBe( "line \"1\"\nline \\2\n\n", StringComparer.Ordinal );
     }
 
     [Test]
