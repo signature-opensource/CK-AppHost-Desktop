@@ -10,7 +10,7 @@ enables the "DesktopNgApp" option of the "NgApp" feature of the client that the 
 option of the endpoint of its party:
 
 ```jsonc
-// Deployment/#Production/ckonf.json
+// Deployment/#Production/ckonf.jsonc
 "Deployment": { "Apps": { "$Configurator": { "Packages": [ "CK.Ng.AppHost.DesktopNgApp" ] } } },
 "AppContexts": { "Configurator": { "App": { "AppIdentity": { "Local": {
   "HttpEndpoint": { "InProcess": true },
