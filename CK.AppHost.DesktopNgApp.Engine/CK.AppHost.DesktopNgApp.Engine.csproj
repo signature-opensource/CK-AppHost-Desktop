@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The App builder contributor reads the declared clients and their options. -->
-    <PackageReference Include="CK.AppIdentity.PartyClient.Engine" Version="4.0.1-0.configurator.2.ci.18" />
+    <PackageReference Include="CK.AppIdentity.PartyClient.Engine" Version="4.0.1-0.configurator.3" />
     <ProjectReference Include="..\CK.AppHost.DesktopNgApp\CK.AppHost.DesktopNgApp.csproj" />
   </ItemGroup>
 </Project>
