@@ -18,7 +18,7 @@ namespace CK.Ng.AppHost.DesktopNgApp;
 /// (<c>desktopAxiosAdapter</c>, relayed by the DesktopInProcessBridge of CK.AppHost.DesktopNgApp).
 /// </para>
 /// </summary>
-[TypeScriptPackage]
+[NgPackage]
 [Requires<CrisAspNetPackage>]
 [Requires<AxiosPackage>]
 [TypeScriptFile( "desktop-axios.ts", "createDesktopAxios", "desktopAxiosAdapter" )]
