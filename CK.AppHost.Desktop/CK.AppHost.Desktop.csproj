@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- IAppHostRunner: its code only, its build targets are the conventions of a host project. -->
-    <PackageReference Include="CK.AppHost" Version="25.0.1-0.configurator.3.ci.18" ExcludeAssets="build" />
+    <PackageReference Include="CK.AppHost" Version="25.0.1" ExcludeAssets="build" />
     <PackageReference Include="InfiniLore.InfiniFrame" Version="0.62.1" />
   </ItemGroup>
   <ItemGroup>
