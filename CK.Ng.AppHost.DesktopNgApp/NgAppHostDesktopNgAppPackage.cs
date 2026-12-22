@@ -24,9 +24,9 @@ namespace CK.Ng.AppHost.DesktopNgApp;
 [TypeScriptFile( "desktop-axios.ts", "createDesktopAxios", "desktopAxiosAdapter" )]
 [NgProviderImport( "AXIOS, createDesktopAxios" )]
 [NgProvider( "{ provide: AXIOS, useFactory: () => createDesktopAxios() }" )]
-[RegisterTypeScriptType( typeof( IGetDesktopInfoQCommand ) )]
-[RegisterTypeScriptType( typeof( IOpenLastLogCommand ) )]
-[RegisterTypeScriptType( typeof( IOpenLogFolderCommand ) )]
+[RegisterTypeScriptType<IGetDesktopInfoQCommand>]
+[RegisterTypeScriptType<IOpenLastLogCommand>]
+[RegisterTypeScriptType<IOpenLogFolderCommand>]
 public class NgAppHostDesktopNgAppPackage : TypeScriptPackage
 {
 }
