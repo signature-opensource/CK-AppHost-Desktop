@@ -14,10 +14,12 @@ namespace CK.AppHost.DesktopNgApp;
 /// "Local:PartyClient:App:NgApp:DesktopNgApp": { "Title": "CK Configurator" }
 /// </code>
 /// The endpoint of the party must be in process (<c>"Local:HttpEndpoint": { "InProcess": true }</c>, written by the
-/// deployment too): the builder checks it and refuses two clients with the option: the window shows one client.
+/// deployment too): this option requires the "InProcess" one. The builder refuses two clients with the option: the window
+/// shows one client.
 /// </summary>
 [PartyClientFeatureOption( "DesktopNgApp" )]
 [Requires<HostingClientFeature>]
+[Requires<InProcessHttpEndpointOption>]
 public sealed class DesktopNgAppOption : IPartyComponentOption<NgAppClientFeature>
 {
     /// <summary>

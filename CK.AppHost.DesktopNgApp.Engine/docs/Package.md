@@ -1,6 +1,6 @@
-Engine of [CK.AppHost.DesktopNgApp](https://github.com/signature-opensource/CK-AppHost-Desktop/blob/stable/CK.AppHost.DesktopNgApp/README.md): makes the endpoint of a desktop application in process.
+Engine of [CK.AppHost.DesktopNgApp](https://github.com/signature-opensource/CK-AppHost-Desktop/blob/stable/CK.AppHost.DesktopNgApp/README.md): the build of a desktop application.
 
-`DesktopNgAppAppBuilderContributor` projects `"HttpEndpoint": { "InProcess": true }` in the party of the App whose client
-enables the "DesktopNgApp" option of its "NgApp" feature, and refuses two such clients in an App.
+`DesktopNgAppAppBuilderContributor` refuses two clients of an App that enable the "DesktopNgApp" option of their "NgApp" feature:
+the window shows one client.
 
 See the [README](https://github.com/signature-opensource/CK-AppHost-Desktop/blob/stable/CK.AppHost.DesktopNgApp.Engine/README.md).

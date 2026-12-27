@@ -7,6 +7,7 @@ using CK.TS.Angular;
 using CK.TypeScript;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using NUnit.Framework;
 using Shouldly;
 using System;
@@ -62,42 +63,6 @@ public class DesktopNgAppTests
     }
 
     [Test]
-    public void the_endpoint_of_a_desktop_application_must_be_in_process()
-    {
-        var (context, success) = Contribute( """
-            { "FullName": "Sample/$Sample",
-              "Local": {
-                "HttpEndpoint": { "InProcess": true },
-                "PartyClient": {
-                  "App": { "NgApp": { "DesktopNgApp": { "Title": "The title" } }, "Hosting": true },
-                  "Other": { "NgApp": true, "Hosting": true } } } }
-            """ );
-        success.ShouldBeTrue();
-        context.Apps[0].ProjectedValues.ShouldBeEmpty( "The deployment writes \"InProcess\": the build only checks it." );
-
-        // In a "Defaults" above the "Local".
-        (_, success) = Contribute( """
-            { "FullName": "Sample/$Sample",
-              "Defaults": { "HttpEndpoint": { "InProcess": true } },
-              "Local": { "PartyClient": { "App": { "NgApp": { "DesktopNgApp": true }, "Hosting": true } } } }
-            """ );
-        success.ShouldBeTrue();
-
-        using( TestHelper.Monitor.CollectTexts( out var texts ) )
-        {
-            (_, success) = Contribute( """
-                { "FullName": "Sample/$Sample",
-                  "Local": { "PartyClient": { "App": { "NgApp": { "DesktopNgApp": true }, "Hosting": true } } } }
-                """ );
-            success.ShouldBeFalse();
-            texts.ShouldContain( t => t.Contains( "The client 'App' of App 'Sample' enables the \"DesktopNgApp\" option: the endpoint of its party must be in process" ) );
-        }
-
-        (_, success) = Contribute( """{ "FullName": "Sample/$Sample", "Local": { "PartyClient": { "App": { "NgApp": true, "Hosting": true } } } }""" );
-        success.ShouldBeTrue( "No client enables the option: not a desktop application." );
-    }
-
-    [Test]
     public void the_window_shows_one_client()
     {
         using( TestHelper.Monitor.CollectTexts( out var texts ) )
@@ -111,6 +76,12 @@ public class DesktopNgAppTests
             success.ShouldBeFalse();
             texts.ShouldContain( t => t.Contains( "The clients 'App', 'Other' of App 'Sample' enable the \"DesktopNgApp\" option: the desktop window shows one client." ) );
         }
+        Contribute( """
+            { "FullName": "Sample/$Sample",
+              "Local": { "PartyClient": {
+                "App": { "NgApp": { "DesktopNgApp": true }, "Hosting": true },
+                "Other": { "NgApp": true, "Hosting": true } } } }
+            """ ).Success.ShouldBeTrue();
     }
 
     [TestCase( "CK/$Configurator/#Production", "CK-Configurator" )]
@@ -133,22 +104,7 @@ public class DesktopNgAppTests
         if( _map == null )
         {
             _root = TestHelper.CleanupFolder( TestHelper.GetTypeScriptGeneratedOnlyTargetProjectPath(), false );
-            var configuration = TestHelper.CreateDefaultEngineConfiguration();
-            configuration.FirstBinPath.Path = TestHelper.BinFolder;
-            configuration.FirstBinPath.Assemblies.Add( AspNetServerTestHelperExtensions.HttpEndpointAssembly );
-            configuration.FirstBinPath.Types.Add( typeof( ClientsHosting ),
-                                                  typeof( PartyComponentDirectory ),
-                                                  typeof( PartyClientFeatureDriver ),
-                                                  typeof( HostingClientFeature ),
-                                                  typeof( HostingClientFeatureDriver ),
-                                                  typeof( TypeScriptClientFeature ),
-                                                  typeof( TypeScriptClientFeatureDriver ),
-                                                  typeof( NgAppClientFeature ),
-                                                  typeof( NgAppClientFeatureDriver ),
-                                                  typeof( DesktopNgAppOption ),
-                                                  typeof( DesktopNgAppRunner ),
-                                                  typeof( AppIdentityConfiguration ) );
-            _map = (await configuration.RunSuccessfullyAsync()).LoadMap();
+            _map = (await CreateEngineConfiguration().RunSuccessfullyAsync()).LoadMap();
             CreateBuiltClient( _root.AppendPart( "App" ), "App" );
             CreateBuiltClient( _root.AppendPart( "MiniApp" ), "MiniApp" );
         }
@@ -162,10 +118,33 @@ public class DesktopNgAppTests
         }
     }
 
+    static EngineConfiguration CreateEngineConfiguration()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Path = TestHelper.BinFolder;
+        configuration.FirstBinPath.Assemblies.Add( AspNetServerTestHelperExtensions.HttpEndpointAssembly );
+        configuration.FirstBinPath.Types.Add( typeof( ClientsHosting ),
+                                              typeof( PartyComponentDirectory ),
+                                              typeof( PartyComponentOptionDirectory ),
+                                              typeof( InProcessHttpEndpointOption ),
+                                              typeof( PartyClientFeatureDriver ),
+                                              typeof( HostingClientFeature ),
+                                              typeof( HostingClientFeatureDriver ),
+                                              typeof( TypeScriptClientFeature ),
+                                              typeof( TypeScriptClientFeatureDriver ),
+                                              typeof( NgAppClientFeature ),
+                                              typeof( NgAppClientFeatureDriver ),
+                                              typeof( DesktopNgAppOption ),
+                                              typeof( DesktopNgAppRunner ),
+                                              typeof( AppIdentityConfiguration ) );
+        return configuration;
+    }
+
     // Both clients are declared (their TypeScript project, their web build and their hosting: what the build burns in a
-    // host); the option is enabled on the given clients.
+    // host); the option is enabled on the given clients, the endpoint is in process.
     static void Declare( MutableConfigurationSection c, params string[] desktop )
     {
+        c["Local:HttpEndpoint:InProcess"] = "true";
         foreach( var name in new[] { "App", "MiniApp" } )
         {
             var project = _root.AppendPart( name );
@@ -179,10 +158,53 @@ public class DesktopNgAppTests
         }
     }
 
-    static async Task<RunningAspNetServer> CreateHostAsync( params string[] desktop )
+    static async Task<IHost> CreateHostAsync( params string[] desktop )
     {
-        return await (await GetMapAsync()).CreateRunningAspNetServerAsync( identity: c => Declare( c, desktop ),
-                                                                           configureHost: b => b.Environment.EnvironmentName = "Production" );
+        var map = await GetMapAsync();
+        var builder = Host.CreateApplicationBuilder( new HostApplicationBuilderSettings
+        {
+            DisableDefaults = true,
+            EnvironmentName = "Production",
+            ContentRootPath = TestHelper.TestProjectFolder
+        } );
+        var c = new MutableConfigurationSection( "AppIdentity" );
+        c["FullName"] = "Test/$Server";
+        c["StoreRootPath"] = "TestStore";
+        Declare( c, desktop );
+        builder.Configuration.AddInMemoryCollection( c.AsEnumerable() );
+        builder.Services.AddScoped<IActivityMonitor, ActivityMonitor>();
+        builder.Services.AddScoped( sp => sp.GetRequiredService<IActivityMonitor>().ParallelLogger );
+        builder.Services.AddStObjMap( TestHelper.Monitor, map );
+        var host = builder.Build();
+        await host.StartAsync();
+        return host;
+    }
+
+    // The option requires the "Hosting" feature of its client and the "InProcess" option of the endpoint of the party.
+    [TestCase( """ "HttpEndpoint": { "InProcess": true }, """, "true", null )]
+    [TestCase( """ "HttpEndpoint": true, """, "true", "the option 'DesktopNgApp' requires the option 'InProcess' of the party feature 'HttpEndpoint' that is not active in the client 'App'." )]
+    [TestCase( """ "HttpEndpoint": { "InProcess": true }, """, "false", "the option 'DesktopNgApp' requires the client feature 'Hosting' that is not active in the client 'App'." )]
+    public async Task the_requirements_of_the_option_are_checked_by_the_build_Async( string endpoint, string hosting, string? error )
+    {
+        var section = ImmutableConfigurationSection.CreateFromJson( "ckonf", $$"""
+            { "App": { "AppIdentity": { "FullName": "Sample/$Sample", "Local": { {{endpoint}}
+              "PartyClient": { "App": { "NgApp": { "DevServerPort": 4200, "DesktopNgApp": true }, "Hosting": {{hosting}} } } } } } }
+            """ );
+        var configuration = CreateEngineConfiguration();
+        configuration.GeneratedAssemblyName = EngineConfiguration.GeneratedAssemblyNamePrefix + DateTime.UtcNow.ToString( ".yMMdHHmsfffff" );
+        using( TestHelper.Monitor.CollectTexts( out var texts ) )
+        {
+            var r = await configuration.RunAsync( TestHelper.Monitor, appContextConfiguration: section );
+            if( error == null )
+            {
+                texts.ShouldNotContain( t => t.Contains( "the option 'DesktopNgApp' requires" ) );
+            }
+            else
+            {
+                r.ShouldNotBeNull().Status.ShouldBe( RunStatus.Failed );
+                texts.ShouldContain( t => t.Contains( error ) );
+            }
+        }
     }
 
     [Test]
@@ -215,24 +237,33 @@ public class DesktopNgAppTests
     [Test]
     public async Task the_window_shows_its_client_where_the_endpoint_serves_it_Async()
     {
-        await using var server = await CreateHostAsync( "MiniApp" );
-        DesktopNgAppRunner.GetClientUrl( server.Services, out var url ).ShouldBeNull();
-        url.ShouldNotBeNull().ShouldEndWith( "/mini-app/" );
-        (await (await server.Client.GetAsync( new Uri( url ).AbsolutePath )).Content.ReadAsStringAsync()).ShouldBe( "MiniApp" );
+        using var host = await CreateHostAsync( "MiniApp" );
+        DesktopNgAppRunner.GetClientUrl( host.Services, out var url ).ShouldBeNull();
+        url.ShouldBe( "app://localhost/mini-app/" );
+        var server = host.Services.GetRequiredService<HttpEndpointFeatureDriver>().Endpoint.ShouldNotBeNull().GetInProcessServer().ShouldNotBeNull();
+        var context = await server.SendAsync( c =>
+        {
+            c.Request.Method = "GET";
+            c.Request.Path = "/mini-app/";
+        } );
+        (await new StreamReader( context.Response.Body ).ReadToEndAsync()).ShouldBe( "MiniApp" );
+        await host.StopAsync();
     }
 
     [Test]
     public async Task without_its_client_the_window_shows_a_failure_Async()
     {
-        await using( var server = await CreateHostAsync() )
+        using( var host = await CreateHostAsync() )
         {
-            DesktopNgAppRunner.GetClientUrl( server.Services, out var url ).ShouldNotBeNull().ShouldStartWith( "No client of the party enables the \"DesktopNgApp\" option" );
+            DesktopNgAppRunner.GetClientUrl( host.Services, out var url ).ShouldNotBeNull().ShouldStartWith( "No client of the party enables the \"DesktopNgApp\" option" );
             url.ShouldBeNull();
+            await host.StopAsync();
         }
-        await using( var server = await CreateHostAsync( "App", "MiniApp" ) )
+        using( var host = await CreateHostAsync( "App", "MiniApp" ) )
         {
-            DesktopNgAppRunner.GetClientUrl( server.Services, out var url ).ShouldNotBeNull().ShouldStartWith( "The clients 'App', 'MiniApp' enable the \"DesktopNgApp\" option" );
+            DesktopNgAppRunner.GetClientUrl( host.Services, out var url ).ShouldNotBeNull().ShouldStartWith( "The clients 'App', 'MiniApp' enable the \"DesktopNgApp\" option" );
             url.ShouldBeNull();
+            await host.StopAsync();
         }
     }
 

@@ -32,8 +32,9 @@ the client whose "NgApp" enables it is the one that the window shows. It require
 | `Title` | The title of the window: the client name by default. |
 | `Width`, `Height` | The size of the window: 1280x800 by default. |
 
-The window shows one client: two clients of an App with the option are a build error, and so is an endpoint of the
-party that is not in process ([CK.AppHost.DesktopNgApp.Engine](../CK.AppHost.DesktopNgApp.Engine/README.md)).
+The option requires the "Hosting" feature of its client and the "InProcess" option of the endpoint of the party: without
+them, it is an error at build time and at run time. The window shows one client: two clients of an App with the option are
+a build error ([CK.AppHost.DesktopNgApp.Engine](../CK.AppHost.DesktopNgApp.Engine/README.md)).
 
 ## The runner
 
